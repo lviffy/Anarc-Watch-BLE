@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# APK & reverse-engineering artifacts
+apk/
+*.apk
+*.apks
+*.xapk
+*.dex
+*.jadx
+
+# Runtime cache, logs & captures
+.cache/
+anarc_stats.json
+*.log
+*.pcap
+*.pcapng
+*.btsnoop*
+
+# Environment & local config
+.env
+.env.*
+!.env.example
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
