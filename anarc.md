@@ -60,3 +60,73 @@ The Anarc 1 **does not** expose standard Bluetooth Battery (`0x2A19`) or Heart R
 
 
 
+---
+
+## 4. Verified BLE Packet Framing (`00008802`)
+
+All captured packets from `00008802` follow a consistent binary frame:
+
+```text
+[ 0xEA ] [ LEN_LO ] [ LEN_HI ] [ PAYLOAD (LEN bytes) ] [ 0xEF ]
+
+```
+
+* **Header:** `0xEA` (`234`)
+* **Length:** 2-byte little-endian unsigned integer specifying payload byte count
+* **Footer:** `0xEF` (`239`)
+
+### Captured Live Packets (Watch → PC on `8802`)
+
+| Raw Hex | Length | Payload | Observed Behavior |
+| --- | --- | --- | --- |
+| `ea0500d607088504ef` | 5 | `d6 07 08 85 04` | Initial connection/status event |
+| `ea0400d1070801ef` | 4 | `d1 07 08 01` | Watch action trigger (`01`) |
+| `ea0400d1070802ef` | 4 | `d1 07 08 02` | Watch action trigger (`02`) |
+| `ea0400d1070804ef` | 4 | `d1 07 08 04` | Watch action trigger (`04`) |
+| `ea0200d107ef` | 2 | `d1 07` | Action release / stop signal |
+
+---
+
+## 5. Working Python Reference (`bleak`)
+
+```python
+import asyncio
+from bleak import BleakClient
+
+MAC = "45:41:6D:5E:56:4C"
+CHAR_8802 = "00008802-0000-1000-8000-00805f9b34fb"
+
+def handle_rx(sender, data: bytearray):
+    print(f"[{sender.uuid[4:8]}] hex={data.hex()} | bytes={list(data)}")
+
+async def main():
+    async with BleakClient(MAC) as client:
+        await client.start_notify(CHAR_8802, handle_rx)
+        while True:
+            await asyncio.sleep(1)
+
+asyncio.run(main())
+
+```
+
+---
+
+## 6. Next Steps / Build Roadmap
+
+1. **Map Watch → PC Events:** Log isolated actions on the watch (Find Phone, Camera, Media, Heart Rate, SpO2) while subscribed to `8801`, `8802`, `8803`, and `9901`.
+2. **Reverse-Engineer PC → Watch Opcodes:** Decompile the Android **Layers Watch App** APK using `jadx` and search for `8800` / `8801` / `8802` / `0xEA` to extract write commands for:
+* Vibrate / Find Watch
+* Push Linux notifications (`dunst` / `mako` via D-Bus `org.freedesktop.Notifications`)
+* Query battery level, daily steps, and live heart rate
+* Sync time and weather
+
+
+3. **Target Architecture:**
+* **Background Daemon (`systemd --user`):** Manages BlueZ auto-reconnect, BLE framing, SQLite local logging, and D-Bus notification forwarding.
+* **Frontend / Widgets:** Waybar / Eww / Quickshell module for Hyprland, or a standalone Linux companion app (Python GTK4 / Tauri + `btleplug` / Rust).
+
+
+
+```
+
+```
