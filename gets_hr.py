@@ -1,6 +1,7 @@
 import asyncio
 import json
 import subprocess
+import sys
 from datetime import datetime
 from bleak import BleakClient
 from bleak.backends.device import BLEDevice
@@ -88,15 +89,31 @@ async def fetch_hr() -> list[tuple[int, int]]:
 
 async def main():
     readings = await fetch_hr()
+    waybar = "--waybar" in sys.argv
+
     if not readings:
-        print("No HR data received (check LE.Connected: yes).")
+        if waybar:
+            print(json.dumps({"text": "Heart --", "tooltip": "Anarc 1 disconnected or no HR data"}))
+        else:
+            print("No HR data received (check LE.Connected: yes).")
         return
 
     latest_ts, latest_bpm = readings[0]
     latest_time = datetime.fromtimestamp(latest_ts).strftime("%H:%M:%S")
-    print(f"Latest: {latest_bpm} BPM at {latest_time}")
-    for ts, bpm in readings[:10]:
-        print(f"  {datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')} -> {bpm} BPM")
+
+    if waybar:
+        history = "\n".join(
+            f"{datetime.fromtimestamp(ts).strftime('%H:%M:%S')}  {bpm} BPM"
+            for ts, bpm in readings[:8]
+        )
+        print(json.dumps({
+            "text": f"♥ {latest_bpm} BPM",
+            "tooltip": f"Anarc 1 Heart Rate (last: {latest_time})\n\n{history}"
+        }))
+    else:
+        print(f"Latest: {latest_bpm} BPM at {latest_time}")
+        for ts, bpm in readings[:10]:
+            print(f"  {datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')} -> {bpm} BPM")
 
 
 if __name__ == "__main__":
