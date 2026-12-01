@@ -1,6 +1,7 @@
 import asyncio
 import json
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 from bleak import BleakClient
@@ -173,9 +174,16 @@ async def fetch_all() -> tuple[bool, dict]:
 
 
 async def main():
+    waybar = "--waybar" in sys.argv
     connected, res = await fetch_all()
+
     bat = res.get("battery")
+    chg = "⚡" if res.get("charging") else ""
     today = res.get("today_raw") or {}
+    steps = today.get("1", today.get(1, 0))
+    calories = today.get("2", today.get(2, 0))
+    distance = today.get("3", today.get(3, 0))
+
     hr_list = res.get("hr", [])
     if hr_list:
         latest_ts, latest_bpm = hr_list[0]
@@ -183,10 +191,26 @@ async def main():
     else:
         latest_bpm, latest_time = "--", "N/A"
 
-    print(f"Connected: {connected}")
-    print(f"Battery: {bat}% {'(charging)' if res.get('charging') else '(discharging)'}")
-    print(f"Today raw fields (cmd=40): {today}")
-    print(f"Latest HR: {latest_bpm} BPM at {latest_time} (cached: {len(hr_list)} readings)")
+    if waybar:
+        status = "" if connected else " (offline)"
+        history = "\n".join(
+            f"{datetime.fromtimestamp(ts).strftime('%H:%M:%S')}  {bpm} BPM"
+            for ts, bpm in hr_list[:6]
+        )
+        tooltip = (
+            f"Anarc 1{status}  |  Battery: {bat}%{chg}\n"
+            f"Steps: {steps}  |  Cal: {calories}  |  Dist: {distance}\n\n"
+            f"Recent Heart Rate (last: {latest_time}):\n{history}"
+        )
+        print(json.dumps({
+            "text": f"♥ {latest_bpm}  👟 {steps}  🔋 {bat}%{chg}",
+            "tooltip": tooltip,
+        }))
+    else:
+        print(f"Connected: {connected}")
+        print(f"Battery: {bat}% {'(charging)' if res.get('charging') else '(discharging)'}")
+        print(f"Today raw fields (cmd=40): {today}")
+        print(f"Latest HR: {latest_bpm} BPM at {latest_time} (cached: {len(hr_list)} readings)")
 
 
 if __name__ == "__main__":
