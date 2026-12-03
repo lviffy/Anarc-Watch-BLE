@@ -127,3 +127,71 @@ All packets on `8801`, `8802`, and `8803` wrap Protobuf bytes in a 6-byte frame:
 * **`cmd=48` (`startCheck` / remote HR trigger):** `ea0600300008011001ef` is rejected by Anarc 1 firmware with `cmd=1 | {1: 48, 2: 1}` (`fail`). Remote LED measurement is not supported.
 * **`cmd=52` (`startRealTimeDataReport`):** ACKed with success, but does not passively stream `cmd=2007` (stubbed in companion app).
 
+---
+
+## 5. Cache Contract (`~/.cache/anarc_stats.json`)
+
+Written atomically (`*.tmp` → `os.replace`) by `anarc_daemon.py`:
+
+```json
+{
+  "connected": true,
+  "battery": 22,
+  "charging": false,
+  "today_raw": {"1": 1240, "2": 45, "3": 850},
+  "hr": [
+    [1796259240, 65],
+    [1796258893, 79]
+  ]
+}
+
+```
+
+* `hr` is a list of `[unix_timestamp, bpm]` pairs sorted descending, capped at the 20 most recent readings.
+
+---
+
+## 6. Operational Runbook
+
+* **Start / Restart Daemon:**
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now anarc-daemon.service
+journalctl --user -u anarc-daemon.service -f
+
+```
+
+
+* **Test Waybar Output:**
+```bash
+/bin/python /home/lviffy/Projects/anarc/anarc_waybar.py
+
+```
+
+
+* **Waybar Module (`~/.config/waybar/config.jsonc`):**
+```jsonc
+"custom/anarc": {
+    "exec": "/bin/python /home/lviffy/Projects/anarc/anarc_waybar.py",
+    "return-type": "json",
+    "interval": 10,
+    "format": "{}",
+    "tooltip": true
+}
+
+```
+
+
+
+---
+
+## 7. Next Engineering Tasks (For Agent Extension)
+
+1. **Configure Auto-HR Interval (`id=17` / `heart_rate_check`):** Inspect `EastapexS8800C8801$ud8801_hr_check.java` in `apk/decompiled/sources/proto2java/` to set automatic HR polling (e.g., every 5 minutes) via `8801`.
+2. **Decode Additional `8803` Metrics:** Add parsers for `cmd=3001` (Steps), `cmd=3002` (Sleep), `cmd=3006` (SpO2), `cmd=3007` (Stress), and `cmd=3010` (Resting HR) in `anarc_daemon.py`.
+3. **Verify `cmd=40` Units:** Confirm scaling factors for `calories` (field 2) and `distance` (field 3) once non-zero daily activity is recorded.
+4. **Auto-Reconnect Logic:** Optionally trigger `bluetoothctl connect 45:41:6D:5E:56:4C` from `anarc_daemon.py` when `LE.Connected: yes` drops.
+
+```
+
+```
